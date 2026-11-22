@@ -1,4 +1,9 @@
+import base64
+from io import BytesIO
+
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient, APITestCase
@@ -24,7 +29,7 @@ class TestAuthAndUserApi(APITestCase):
             format="json",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("token", response.data)
 
     def test_login_returns_error_for_invalid_credentials(self):
@@ -110,6 +115,25 @@ class TestHealthCheck(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data, {"status": "ok"})
+
+
+class TestImageProcessingApi(APITestCase):
+    def test_process_image_returns_grayscale_png(self):
+        source = BytesIO()
+        Image.new("RGB", (2, 1), color=(255, 0, 0)).save(source, format="PNG")
+        upload = SimpleUploadedFile(
+            "sample.png", source.getvalue(), content_type="image/png"
+        )
+
+        response = self.client.post(
+            "/api/process-image/", {"image": upload}, format="multipart"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        image_data = base64.b64decode(response.data["image"])
+        processed = Image.open(BytesIO(image_data))
+        self.assertEqual(processed.mode, "L")
+        self.assertEqual(processed.size, (2, 1))
 
 
 class TestTokenFlow(APITestCase):

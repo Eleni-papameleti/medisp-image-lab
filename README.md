@@ -1,11 +1,12 @@
 # medisp-image-lab
 
-Training app: a beginner-friendly Django + React project that combines image processing with authentication, user settings, testing, and local developer tooling.
+Training app: a beginner-friendly Django + React project that combines image processing with authentication, user settings, a foundational Machine Learning module, testing, and local developer tooling.
 
 ## What this app does
 
 - Login with username/password
 - Keep authenticated state using DRF token auth
+- Choose the Image Processing or Machine Learning module after login
 - Open **User Settings** from the top-right area
 - View user info (`username`, `email`, `last_login`)
 - Edit `first_name` / `last_name`
@@ -22,8 +23,9 @@ Training app: a beginner-friendly Django + React project that combines image pro
 ## Project structure
 
 - `backend/`: Django + DRF API
+- `backend/ml/`: starting point for the Machine Learning module
 - `frontend/`: React app
-- `Day_4.md`: Day 4 lesson notes (testing, Docker, pre-commit, Makefile)
+- `Day_5.md`: Day 5 lesson notes (Machine Learning module foundation and navigation)
 
 ## API endpoints
 
@@ -76,16 +78,18 @@ cd frontend
 npm start
 ```
 
-## Day 4 additions
+## Day 5 additions
 
-Day 4 now includes:
+Day 5 introduces the Machine Learning module foundation:
 
-- backend testing
-- Docker setup
-- pre-commit hooks (`black`, `isort`, `flake8`)
-- Makefile automation
+- a registered Django app named `ml`
+- a module selector after login for Image Processing and Machine Learning
+- a simple Machine Learning placeholder screen
+- regression coverage for authentication, user settings, and image processing
 
-See [Day_4.md](./Day_4.md).
+The existing Image Processing workflow remains available. Dataset models, CSV import, dataset browsing, and visualizations are planned for later.
+
+See [Day_5.md](./Day_5.md).
 
 ## Useful commands
 

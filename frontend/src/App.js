@@ -8,6 +8,7 @@ function App() {
   const [credentials, setCredentials] = useState({ username: "", password: "" });
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState({ theme: "light", font_size: "medium" });
+  const [selectedModule, setSelectedModule] = useState(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState({ first_name: "", last_name: "" });
@@ -120,6 +121,7 @@ function App() {
       localStorage.removeItem(TOKEN_KEY);
       setToken("");
       setUser(null);
+      setSelectedModule(null);
       setIsSettingsOpen(false);
       setSelectedFile(null);
       setOriginalImageUrl("");
@@ -260,6 +262,10 @@ function App() {
 
   const displayName = [user?.first_name, user?.last_name].filter(Boolean).join(" ").trim();
   const fontScale = profile.font_size === "small" ? "14px" : profile.font_size === "large" ? "18px" : "16px";
+  const moduleTitle = {
+    "image-processing": "Day 4 Image Processing Lab",
+    "machine-learning": "Machine Learning Module",
+  }[selectedModule] || "MedISP Image Lab";
 
   if (!token) {
     return (
@@ -301,8 +307,13 @@ function App() {
     >
       <div className="app-inner">
         <header className="topbar">
-          <h1>Day 4 Image Processing Lab</h1>
+          <h1>{moduleTitle}</h1>
           <div className="topbar-actions">
+            {selectedModule && (
+              <button type="button" onClick={() => setSelectedModule(null)}>
+                Choose Module
+              </button>
+            )}
             <button
               type="button"
               className="icon-btn"
@@ -330,36 +341,79 @@ function App() {
 
         {isAuthLoading && <p className="status-text">Loading your profile...</p>}
         {isSavingProfile && <p className="status-text">Saving preferences...</p>}
-        <p className="lead-text">Upload an image and convert it to grayscale using the Django API.</p>
-
-        <section className="upload-bar">
-          <input type="file" accept="image/*" onChange={handleFileChange} />
-          <button type="button" onClick={handleProcessImage} disabled={!selectedFile || isLoading}>
-            {isLoading ? "Processing..." : "Process Image"}
-          </button>
-        </section>
-
         {errorMessage && <p className="error-text">{errorMessage}</p>}
 
-        <section className="image-grid">
-          <article className="image-card">
-            <h2>Original Image</h2>
-            {originalImageUrl ? (
-              <img src={originalImageUrl} alt="Original upload" className="image-preview" />
-            ) : (
-              <p className="muted-text">Select an image to preview it here.</p>
-            )}
-          </article>
+        {selectedModule === null && (
+          <section className="module-selection" aria-labelledby="module-selection-title">
+            <h2 id="module-selection-title">Choose a module</h2>
+            <p className="lead-text">Select a workspace to continue.</p>
+            <div className="module-grid">
+              <button
+                type="button"
+                className="module-card"
+                onClick={() => setSelectedModule("image-processing")}
+              >
+                <span className="module-card-title">Image Processing</span>
+                <span className="module-card-description">
+                  Upload an image and convert it to grayscale.
+                </span>
+              </button>
+              <button
+                type="button"
+                className="module-card"
+                onClick={() => setSelectedModule("machine-learning")}
+              >
+                <span className="module-card-title">Machine Learning</span>
+                <span className="module-card-description">
+                  Open the new Machine Learning module.
+                </span>
+              </button>
+            </div>
+          </section>
+        )}
 
-          <article className="image-card">
-            <h2>Processed Image</h2>
-            {processedImageUrl ? (
-              <img src={processedImageUrl} alt="Processed grayscale output" className="image-preview" />
-            ) : (
-              <p className="muted-text">Processed image will appear here.</p>
-            )}
-          </article>
-        </section>
+        {selectedModule === "machine-learning" && (
+          <section className="module-placeholder" aria-labelledby="machine-learning-title">
+            <h2 id="machine-learning-title">Machine Learning</h2>
+            <p className="lead-text">The Machine Learning workspace is ready.</p>
+            <p className="muted-text">
+              Dataset tools will be added in the next steps of the seminar.
+            </p>
+          </section>
+        )}
+
+        {selectedModule === "image-processing" && (
+          <>
+            <p className="lead-text">Upload an image and convert it to grayscale using the Django API.</p>
+
+            <section className="upload-bar">
+              <input type="file" accept="image/*" onChange={handleFileChange} />
+              <button type="button" onClick={handleProcessImage} disabled={!selectedFile || isLoading}>
+                {isLoading ? "Processing..." : "Process Image"}
+              </button>
+            </section>
+
+            <section className="image-grid">
+              <article className="image-card">
+                <h2>Original Image</h2>
+                {originalImageUrl ? (
+                  <img src={originalImageUrl} alt="Original upload" className="image-preview" />
+                ) : (
+                  <p className="muted-text">Select an image to preview it here.</p>
+                )}
+              </article>
+
+              <article className="image-card">
+                <h2>Processed Image</h2>
+                {processedImageUrl ? (
+                  <img src={processedImageUrl} alt="Processed grayscale output" className="image-preview" />
+                ) : (
+                  <p className="muted-text">Processed image will appear here.</p>
+                )}
+              </article>
+            </section>
+          </>
+        )}
       </div>
 
       {isSettingsOpen && user && (

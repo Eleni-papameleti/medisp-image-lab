@@ -152,6 +152,48 @@ select {
   box-shadow: var(--shadow);
 }
 
+.module-selection,
+.module-placeholder {
+  margin-top: 24px;
+  padding: 22px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.module-selection h2,
+.module-placeholder h2 {
+  margin-top: 0;
+}
+
+.module-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.module-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 112px;
+  padding: 16px;
+  text-align: left;
+  background: var(--card);
+}
+
+.module-card-title {
+  font-weight: 700;
+  font-size: 1.1em;
+}
+
+.module-card-description {
+  color: var(--muted);
+  font-weight: 400;
+}
+
 .image-card h2 {
   margin-top: 0;
 }
