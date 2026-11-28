@@ -1,6 +1,8 @@
 Django==5.2.7
 djangorestframework==3.16.1
 celery[redis]==5.7.0
+scikit-learn==1.9.1
+joblib==1.6.0
 Pillow==11.3.0
 coverage==7.11.0
 pre-commit==4.3.0

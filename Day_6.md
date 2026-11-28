@@ -142,3 +142,44 @@ python manage.py test ml.test_training_models
 ```
 
 The file storage test uses a temporary media directory and verifies that the artifact can be opened from storage while the model row retains only its storage name and JSON metadata.
+
+## MIL-44 — Classification training pipeline
+
+Jira: [MIL-44 — Backend: Implement classification training pipeline](https://george-xenogiannopoulos.atlassian.net/browse/MIL-44).
+
+### Learning objectives
+
+- reconstruct `X` and `y` from the normalized Day 5 models
+- understand why imputers and estimators belong in one scikit-learn `Pipeline`
+- prevent data leakage by fitting preprocessing only on the training partition
+- evaluate a classifier using held-out rows and class-aware metrics
+
+### Architecture
+
+`ml/training.py` reads input features in `DatasetFeature.position` order, takes target labels from `DatasetSample.class_label`, and excludes unlabeled rows. Day 6 accepts numeric input features; unsupported text, malformed arrays, and non-finite values produce explicit validation errors.
+
+A seeded 75/25 split uses `random_state=42` and stratifies by label. If each class cannot be represented in both partitions, the pipeline stops with an explanation that more examples are needed for meaningful evaluation. A scikit-learn `Pipeline` fits a median `SimpleImputer` and then a `RandomForestClassifier`; the imputer sees only training rows. Binary metrics use the lexicographically last class name as the positive class and record that choice. Multiclass metrics use macro averaging. The response also records the confusion matrix, class names/counts, and partition sample counts.
+
+The Celery task serializes the complete fitted pipeline with joblib and saves it using `TrainedModel.model_file`. It marks a job complete only after both the database record and artifact have been saved. If saving fails, it removes a newly written artifact where possible and marks the job failed.
+
+### Implementation steps
+
+1. Add pinned scikit-learn and joblib dependencies.
+2. Rebuild `X` from ordered numeric feature values and `y` from the related class; skip unlabeled samples.
+3. Validate the schema, numeric values, class count, and sample counts before splitting.
+4. Split reproducibly and stratify only when each class can appear in both partitions.
+5. Put median imputation and the Random Forest in a single pipeline and fit it only on the training set.
+6. Calculate accuracy, precision, recall, F1, confusion matrix, per-class counts, and split sizes.
+7. Save the fitted pipeline through Django storage and record the ordered schema and class details.
+8. Test missing values, split reproducibility, feature order, validation errors, metrics, and artifact persistence.
+
+### Verification
+
+From `backend/`:
+
+```bash
+python manage.py test ml.test_training_pipeline
+python manage.py test ml.test_training_models
+```
+
+The synthetic `sample_data/histology_features.csv` dataset has enough examples per class and includes missing numeric cells, making it useful for the complete classroom run. Do not use its synthetic values as clinical data.
