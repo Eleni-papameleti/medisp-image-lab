@@ -1,6 +1,7 @@
 """Models for the Machine Learning module."""
 
 import json
+import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -242,3 +243,80 @@ class DatasetSample(models.Model):
 
     def __str__(self):
         return f"Sample {self.pk} from {self.dataset}"
+
+
+def trained_model_upload_path(instance, filename):
+    """Return a unique storage path without including user-controlled names."""
+    return (
+        f"trained_models/dataset_{instance.job.dataset_id}/"
+        f"job_{instance.job_id}/{uuid.uuid4().hex}.joblib"
+    )
+
+
+class TrainingJob(models.Model):
+    """A persisted request to train a classifier for a dataset."""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        RUNNING = "RUNNING", "Running"
+        COMPLETED = "COMPLETED", "Completed"
+        FAILED = "FAILED", "Failed"
+
+    dataset = models.ForeignKey(
+        Dataset,
+        on_delete=models.CASCADE,
+        related_name="training_jobs",
+    )
+    algorithm = models.CharField(max_length=64, default="random_forest")
+    hyperparameters = models.JSONField(default=dict, blank=True)
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+    celery_task_id = models.CharField(max_length=255, blank=True)
+    metrics = models.JSONField(default=dict, blank=True)
+    error_message = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        indexes = [
+            models.Index(fields=("dataset", "status"), name="ml_train_ds_status_idx"),
+        ]
+
+    @property
+    def owner(self):
+        """Resolve ownership from the associated dataset, the source of truth."""
+        return self.dataset.owner
+
+    def __str__(self):
+        return f"{self.algorithm} training for {self.dataset} ({self.status})"
+
+
+class TrainedModel(models.Model):
+    """A fitted model artifact stored through Django's configured storage."""
+
+    job = models.OneToOneField(
+        TrainingJob,
+        on_delete=models.CASCADE,
+        related_name="trained_model",
+    )
+    name = models.CharField(max_length=255)
+    model_file = models.FileField(upload_to=trained_model_upload_path)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+    @property
+    def owner(self):
+        """Resolve artifact ownership through its training job's dataset."""
+        return self.job.dataset.owner
+
+    def __str__(self):
+        return self.name

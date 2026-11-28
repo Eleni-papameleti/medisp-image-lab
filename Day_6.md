@@ -106,3 +106,39 @@ The following sections are filled in as each Jira task is implemented:
 - [MIL-44 — Classification training pipeline](https://george-xenogiannopoulos.atlassian.net/browse/MIL-44)
 - [MIL-45 — Asynchronous training API](https://george-xenogiannopoulos.atlassian.net/browse/MIL-45)
 - [MIL-46 — React training UI](https://george-xenogiannopoulos.atlassian.net/browse/MIL-46)
+
+## MIL-43 — TrainingJob and TrainedModel
+
+Jira: [MIL-43 — Backend: Add TrainingJob and TrainedModel models](https://george-xenogiannopoulos.atlassian.net/browse/MIL-43).
+
+### Learning objectives
+
+- represent background work as a durable database record
+- separate the SQLite model row from the serialized model file
+- retain the dataset's input feature schema so a model can later validate new samples
+
+### Architecture
+
+`TrainingJob` records the request and its lifecycle. Its owner is derived from `job.dataset.owner`, so the dataset remains the single source of truth for ownership. The four states are `PENDING`, `RUNNING`, `COMPLETED`, and `FAILED`; metrics and validated error text are stored as JSON and text fields.
+
+`TrainedModel` has a one-to-one relationship to a job. Its `FileField` stores a path handled by Django's configured storage, while SQLite stores only the file name/path and metadata. A unique generated artifact path prevents one training run from overwriting another. The metadata keeps the ordered feature schema and class information for later use.
+
+### Implementation steps
+
+1. Add `TrainingJob` and `TrainedModel` to `backend/ml/models.py` without changing the Day 5 dataset models.
+2. Add a `FileField` upload path that uses dataset/job IDs and a generated unique filename, never a user-provided path.
+3. Configure `MEDIA_ROOT` and `MEDIA_URL`; use Django storage APIs to save and open artifacts.
+4. Create the additive migration and retain the current SQLite file.
+5. Test status defaults, dataset ownership, one-to-one constraints, schema metadata, and storage-backed file reads.
+
+### Verification
+
+From `backend/`:
+
+```bash
+python manage.py makemigrations --check
+python manage.py migrate
+python manage.py test ml.test_training_models
+```
+
+The file storage test uses a temporary media directory and verifies that the artifact can be opened from storage while the model row retains only its storage name and JSON metadata.
