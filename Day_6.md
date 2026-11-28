@@ -98,15 +98,6 @@ python manage.py test
 
 The unit test executes the health-check task directly to verify task registration and return behavior. The Compose round trip above verifies that the message actually passes through Redis and a running worker.
 
-## Remaining checkpoints
-
-The following sections are filled in as each Jira task is implemented:
-
-- [MIL-43 — TrainingJob and TrainedModel](https://george-xenogiannopoulos.atlassian.net/browse/MIL-43)
-- [MIL-44 — Classification training pipeline](https://george-xenogiannopoulos.atlassian.net/browse/MIL-44)
-- [MIL-45 — Asynchronous training API](https://george-xenogiannopoulos.atlassian.net/browse/MIL-45)
-- [MIL-46 — React training UI](https://george-xenogiannopoulos.atlassian.net/browse/MIL-46)
-
 ## MIL-43 — TrainingJob and TrainedModel
 
 Jira: [MIL-43 — Backend: Add TrainingJob and TrainedModel models](https://george-xenogiannopoulos.atlassian.net/browse/MIL-43).
@@ -230,3 +221,44 @@ python manage.py test ml.test_training_pipeline
 ```
 
 For an end-to-end run, start Docker Compose and create an account and dataset using the existing UI. Submit a training request, poll its returned ID, confirm the job reaches a terminal state, and download the artifact. Repeat the status and download requests as a different user; they should not reveal the job or file.
+
+## MIL-46 — React asynchronous training UI
+
+Jira: [MIL-46 — Frontend: Add asynchronous training UI](https://george-xenogiannopoulos.atlassian.net/browse/MIL-46).
+
+### Learning objectives
+
+- connect a React form to an authenticated REST API
+- represent a background task as a user-visible state machine
+- poll a status resource until the task reaches a terminal state
+- present held-out evaluation results and retrieve a protected file
+
+### User flow
+
+The Machine Learning module now keeps the CSV preview/import flow and Dataset Explorer, and adds a training panel. A signed-in user selects one of their imported datasets, chooses the only Day 6 classifier (Random Forest), and starts a job. The panel displays `PENDING` and `RUNNING` states while polling the job detail endpoint every two seconds. Polling stops at `COMPLETED` or `FAILED` and when the panel unmounts.
+
+On completion, the panel shows accuracy, precision, recall, F1, sample counts, the binary positive class or macro averaging, and a confusion matrix. It also shows the saved model and downloads it through the authenticated API. Previous jobs are listed so a student can reopen a result. Errors from queue submission, status polling, and model download are shown in the panel. This lesson uses REST polling only; it does not add sockets or percentage progress.
+
+### Implementation steps
+
+1. Add the training panel beside CSV import and the existing Dataset Explorer.
+2. Load the owner-scoped job history and submit a Random Forest request with the existing token.
+3. Poll the returned job ID and stop polling after success, failure, or unmount.
+4. Display metrics, class-aware evaluation details, confusion matrix, and failure information.
+5. Download the model with the authenticated endpoint and preserve the existing dataset visualizations.
+6. Test submission, polling, evaluation display, authenticated download, and queue errors.
+
+### Verification
+
+From `frontend/`:
+
+```bash
+npm test -- --watchAll=false
+npm run build
+```
+
+From the repository root, run the application with Docker Compose, sign in, import the synthetic feature CSV, select it in the training panel, and start training. Confirm that the job completes, metrics and confusion matrix appear, and the model downloads. Open the same saved job from history to inspect it again.
+
+### Student homework
+
+Add an authenticated inference endpoint that loads a saved `.joblib` pipeline and predicts labels for new feature rows. Use the input feature schema stored in `TrainedModel.metadata` to validate and order incoming values. Add API tests for valid input, invalid schemas, missing models, and owner-scoped access. The Day 6 implementation intentionally stops at saving and downloading trained models; it does not implement inference.

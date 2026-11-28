@@ -137,6 +137,9 @@ beforeEach(() => {
         }],
       }));
     }
+    if (url === "/api/ml/training-jobs/") {
+      return Promise.resolve(jsonResponse({ count: 0, results: [] }));
+    }
     if (url.startsWith("/api/ml/datasets/8/")) {
       const page = Number(new URL(url, window.location.origin).searchParams.get("page") || 1);
       return Promise.resolve(jsonResponse({

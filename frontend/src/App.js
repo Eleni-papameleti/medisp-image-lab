@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import "./App.css";
 import DatasetVisualizations from "./DatasetVisualizations";
+import TrainingPanel from "./TrainingPanel";
 
 const TOKEN_KEY = "medispToken";
 
@@ -740,6 +741,8 @@ function App() {
                 </div>
               </div>
             )}
+
+            <TrainingPanel datasets={datasets} token={token} />
 
             <section className="dataset-explorer" aria-labelledby="dataset-explorer-title">
               <div className="dataset-explorer-heading">

@@ -406,6 +406,130 @@ select {
   margin-top: 18px;
 }
 
+.training-panel {
+  margin-top: 24px;
+  padding: 20px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.training-panel-heading h3,
+.training-history h4,
+.training-result-heading h4 {
+  margin-top: 0;
+}
+
+.training-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin: 16px 0;
+}
+
+.training-result-card,
+.training-job-row {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.training-result-heading,
+.training-model-download,
+.training-job-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.training-result-heading h4,
+.training-result-heading p,
+.training-model-download p {
+  margin-bottom: 4px;
+}
+
+.training-status {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.9em;
+  font-weight: 700;
+}
+
+.training-status-completed {
+  color: #047857;
+}
+
+.training-status-failed {
+  color: #c5163c;
+}
+
+.training-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.training-metric-grid > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.training-metric-grid span {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.training-metric-grid strong {
+  font-size: 1.2em;
+}
+
+.training-confusion-wrap {
+  margin: 18px 0;
+  overflow-x: auto;
+}
+
+.training-confusion-table {
+  border-collapse: collapse;
+  text-align: center;
+}
+
+.training-confusion-table th,
+.training-confusion-table td {
+  min-width: 70px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+}
+
+.training-confusion-table th {
+  background: var(--card);
+}
+
+.training-job-list {
+  display: grid;
+  gap: 8px;
+}
+
+.training-job-row > div {
+  display: grid;
+  gap: 4px;
+}
+
+.training-history {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
 .dataset-pagination {
   justify-content: center;
   margin: 14px 0;
@@ -484,7 +608,10 @@ select {
 
 @media (max-width: 560px) {
   .dataset-explorer-heading,
-  .dataset-card {
+  .dataset-card,
+  .training-result-heading,
+  .training-model-download,
+  .training-job-row {
     align-items: stretch;
     flex-direction: column;
   }
