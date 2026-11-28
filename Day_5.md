@@ -15,7 +15,7 @@ By the end of this milestone, students should be able to:
 
 Day 5 starts a Machine Learning area in MedISP Image Lab while keeping the existing Image Processing application working.
 
-This checkpoint covers Jira tasks [MIL-36](https://george-xenogiannopoulos.atlassian.net/browse/MIL-36), [MIL-37](https://george-xenogiannopoulos.atlassian.net/browse/MIL-37), and [MIL-38](https://george-xenogiannopoulos.atlassian.net/browse/MIL-38): authenticated module navigation, classification dataset models, and confirmed CSV import.
+This checkpoint covers Jira tasks [MIL-36](https://george-xenogiannopoulos.atlassian.net/browse/MIL-36), [MIL-37](https://george-xenogiannopoulos.atlassian.net/browse/MIL-37), [MIL-38](https://george-xenogiannopoulos.atlassian.net/browse/MIL-38), and [MIL-39](https://george-xenogiannopoulos.atlassian.net/browse/MIL-39): authenticated module navigation, classification dataset models, confirmed CSV import, and the Dataset Explorer.
 
 ## Reproducing Day 5 from Day 4
 
@@ -128,6 +128,50 @@ npm test -- --watchAll=false --runInBand
 npm run build
 ```
 
+## MIL-39 — Owner-only Dataset Explorer
+
+Jira: [MIL-39 — Build owner-only Dataset Explorer](https://george-xenogiannopoulos.atlassian.net/browse/MIL-39).
+
+### Learning objectives
+
+- query only the signed-in user's datasets and return useful summary counts
+- paginate sample rows without loading an entire dataset into the browser
+- rebuild table headers and values from each dataset's ordered feature positions
+- show missing feature values clearly and display the class label as a separate `y` column
+
+### Architecture
+
+The authenticated `GET /api/ml/datasets/` endpoint filters by the token's user and returns dataset name, creation date, target header, sample count, and input feature count. `GET /api/ml/datasets/<id>/` also scopes its lookup to the current owner, so an ID belonging to another account returns `404` without revealing the dataset. Both endpoints accept `page` and `page_size`; pages default to 25 rows and page size is capped at 100.
+
+The detail response returns feature names with their zero-based `DatasetFeature.position`. Each sample's compact JSON array contains `X` values in that same order, and its `class_label` is returned separately as `y`. The React table uses the position to pair each header and value. JSON `null` and empty display values render as an em dash. Empty datasets return a normal first page with no rows and a clear message.
+
+### Implementation steps
+
+1. Add authenticated list and detail endpoints; filter both queries by `request.user`.
+2. Count samples and assigned input features for the list without exposing other owners' rows.
+3. Order detail feature names by position and fetch only one bounded sample page.
+4. Return each sample's identifier, X array, and class label as separate fields.
+5. Add the dataset list, details table, and page controls to the Machine Learning screen.
+6. Test owner isolation, page navigation, feature/value alignment, missing values, and empty datasets.
+
+Example Codex prompt:
+
+> Implement MIL-39's owner-only Dataset Explorer. Add authenticated dataset list and detail APIs with bounded pagination, align sample X arrays with DatasetFeature positions, and return class labels separately. Add a simple React list and details table, clearly display missing values, cover owner isolation and pagination in tests, and update Day_5.md.
+
+From `backend/`, verify the Explorer API and all backend behavior:
+
+```bash
+python manage.py test ml.test_explorer
+python manage.py test
+```
+
+From `frontend/`, verify the Explorer UI and bundle:
+
+```bash
+npm test -- --watchAll=false --runInBand
+npm run build
+```
+
 ## Choosing a module after login
 
 After a successful login, the user sees two module choices:
@@ -190,4 +234,4 @@ pre-commit run --all-files
 
 ## Later Day 5 work
 
-The Dataset Explorer and dataset visualizations are planned for [MIL-39](https://george-xenogiannopoulos.atlassian.net/browse/MIL-39) and [MIL-40](https://george-xenogiannopoulos.atlassian.net/browse/MIL-40).
+Dataset visualizations are the remaining Day 5 task in [MIL-40](https://george-xenogiannopoulos.atlassian.net/browse/MIL-40).

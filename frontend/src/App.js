@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import "./App.css";
 
 const TOKEN_KEY = "medispToken";
@@ -22,6 +22,10 @@ function App() {
   const [csvIdentifierColumn, setCsvIdentifierColumn] = useState("");
   const [csvPreviewOptions, setCsvPreviewOptions] = useState(null);
   const [csvSuccessMessage, setCsvSuccessMessage] = useState("");
+  const [datasets, setDatasets] = useState([]);
+  const [datasetPage, setDatasetPage] = useState(null);
+  const [selectedDatasetId, setSelectedDatasetId] = useState(null);
+  const [isExplorerLoading, setIsExplorerLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isCsvLoading, setIsCsvLoading] = useState(false);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
@@ -61,6 +65,54 @@ function App() {
     const profileData = await profileResponse.json();
     applySessionData(meData, profileData);
   };
+
+  const loadDatasets = useCallback(async (page = 1) => {
+    setIsExplorerLoading(true);
+    setErrorMessage("");
+    try {
+      const response = await fetch(`/api/ml/datasets/?page=${page}`, {
+        headers: authHeaders,
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not load your datasets.");
+      }
+      setDatasets(data.results);
+      setDatasetPage(data);
+      setSelectedDatasetId(null);
+    } catch (error) {
+      setErrorMessage(error.message || "Could not load your datasets.");
+    } finally {
+      setIsExplorerLoading(false);
+    }
+  }, [authHeaders]);
+
+  const loadDatasetDetails = useCallback(async (datasetId, page = 1) => {
+    setIsExplorerLoading(true);
+    setErrorMessage("");
+    try {
+      const response = await fetch(
+        `/api/ml/datasets/${datasetId}/?page=${page}`,
+        { headers: authHeaders }
+      );
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not open this dataset.");
+      }
+      setDatasetPage(data);
+      setSelectedDatasetId(datasetId);
+    } catch (error) {
+      setErrorMessage(error.message || "Could not open this dataset.");
+    } finally {
+      setIsExplorerLoading(false);
+    }
+  }, [authHeaders]);
+
+  useEffect(() => {
+    if (selectedModule === "machine-learning" && token) {
+      loadDatasets();
+    }
+  }, [selectedModule, token, loadDatasets]);
 
   useEffect(() => {
     const bootstrapAuth = async () => {
@@ -356,6 +408,7 @@ function App() {
       );
       setCsvPreview(null);
       setCsvPreviewOptions(null);
+      await loadDatasets();
     } catch (error) {
       setErrorMessage(error.message || "Could not import this dataset.");
     } finally {
@@ -637,6 +690,131 @@ function App() {
                 </div>
               </div>
             )}
+
+            <section className="dataset-explorer" aria-labelledby="dataset-explorer-title">
+              <div className="dataset-explorer-heading">
+                <div>
+                  <h3 id="dataset-explorer-title">Your datasets</h3>
+                  <p className="muted-text">
+                    Browse imported data and inspect its input values and class labels.
+                  </p>
+                </div>
+                {selectedDatasetId !== null && (
+                  <button type="button" onClick={() => loadDatasets()}>
+                    Back to datasets
+                  </button>
+                )}
+              </div>
+
+              {isExplorerLoading && <p className="status-text">Loading datasets...</p>}
+
+              {selectedDatasetId === null && !isExplorerLoading && (
+                datasets.length === 0 ? (
+                  <p className="muted-text">No datasets yet. Preview and import a CSV to get started.</p>
+                ) : (
+                  <>
+                    <div className="dataset-list">
+                      {datasets.map((dataset) => (
+                        <article className="dataset-card" key={dataset.id}>
+                          <div>
+                            <h4>{dataset.name}</h4>
+                            <p className="muted-text">
+                              {dataset.sample_count} samples · {dataset.feature_count} input features
+                              {dataset.target_column_name && ` · target: ${dataset.target_column_name}`}
+                            </p>
+                          </div>
+                          <button type="button" onClick={() => loadDatasetDetails(dataset.id)}>
+                            Explore
+                          </button>
+                        </article>
+                      ))}
+                    </div>
+                    {datasetPage?.pages > 1 && (
+                      <div className="dataset-pagination">
+                        <button
+                          type="button"
+                          disabled={!datasetPage.previous || isExplorerLoading}
+                          onClick={() => loadDatasets(datasetPage.previous)}
+                        >Previous datasets</button>
+                        <span>Page {datasetPage.page} of {datasetPage.pages}</span>
+                        <button
+                          type="button"
+                          disabled={!datasetPage.next || isExplorerLoading}
+                          onClick={() => loadDatasets(datasetPage.next)}
+                        >Next datasets</button>
+                      </div>
+                    )}
+                  </>
+                )
+              )}
+
+              {selectedDatasetId !== null && datasetPage && !isExplorerLoading && (
+                <div className="dataset-detail">
+                  <h4>{datasetPage.name}</h4>
+                  <p className="muted-text">
+                    {datasetPage.count} samples · {datasetPage.features.length} input features
+                    {datasetPage.target_column_name && ` · target: ${datasetPage.target_column_name}`}
+                  </p>
+                  {datasetPage.description && <p>{datasetPage.description}</p>}
+                  <div className="csv-classes">
+                    <strong>Classes (y)</strong>
+                    {datasetPage.classes.map((className) => (
+                      <span className="class-chip" key={className}>{className}</span>
+                    ))}
+                    {datasetPage.classes.length === 0 && <span className="muted-text">No classes yet</span>}
+                  </div>
+                  <div className="csv-table-wrap">
+                    <table className="csv-preview-table">
+                      <thead>
+                        <tr>
+                          {datasetPage.metadata.sample_identifier_column && (
+                            <th>{datasetPage.metadata.sample_identifier_column}</th>
+                          )}
+                          {datasetPage.features.map((feature) => (
+                            <th key={feature.position}>{feature.name} (X)</th>
+                          ))}
+                          <th>{datasetPage.target_column_name || "Class"} (y)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {datasetPage.results.map((sample) => (
+                          <tr key={sample.id}>
+                            {datasetPage.metadata.sample_identifier_column && (
+                              <td>{sample.sample_identifier || "—"}</td>
+                            )}
+                            {datasetPage.features.map((feature) => {
+                              const value = sample.feature_values[feature.position];
+                              return (
+                                <td key={feature.position}>
+                                  {value === null || value === undefined || value === "" ? "—" : value}
+                                </td>
+                              );
+                            })}
+                            <td>{sample.class_label || "Unlabeled"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {datasetPage.count === 0 && (
+                    <p className="muted-text">This dataset has no samples yet.</p>
+                  )}
+                  <div className="dataset-pagination">
+                    <button
+                      type="button"
+                      disabled={!datasetPage.previous || isExplorerLoading}
+                      onClick={() => loadDatasetDetails(selectedDatasetId, datasetPage.previous)}
+                    >Previous samples</button>
+                    <span>Page {datasetPage.page} of {datasetPage.pages}</span>
+                    <button
+                      type="button"
+                      disabled={!datasetPage.next || isExplorerLoading}
+                      onClick={() => loadDatasetDetails(selectedDatasetId, datasetPage.next)}
+                    >Next samples</button>
+                  </div>
+                </div>
+              )}
+            </section>
           </section>
         )}
 

@@ -361,3 +361,60 @@ select {
 .csv-preview-table tbody tr:last-child td {
   border-bottom: 0;
 }
+
+.dataset-explorer {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.dataset-explorer-heading,
+.dataset-card,
+.dataset-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dataset-explorer-heading h3,
+.dataset-card h4,
+.dataset-detail h4 {
+  margin: 0 0 6px;
+}
+
+.dataset-explorer-heading p,
+.dataset-card p,
+.dataset-detail > p {
+  margin: 0;
+}
+
+.dataset-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.dataset-card {
+  padding: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.dataset-detail {
+  margin-top: 18px;
+}
+
+.dataset-pagination {
+  justify-content: center;
+  margin: 14px 0;
+}
+
+@media (max-width: 560px) {
+  .dataset-explorer-heading,
+  .dataset-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

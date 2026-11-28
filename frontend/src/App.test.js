@@ -120,6 +120,49 @@ beforeEach(() => {
         },
       }));
     }
+    if (url.startsWith("/api/ml/datasets/?")) {
+      return Promise.resolve(jsonResponse({
+        count: 1,
+        page: 1,
+        page_size: 25,
+        pages: 1,
+        previous: null,
+        next: null,
+        results: [{
+          id: 8,
+          name: "Tumor measurements",
+          sample_count: 2,
+          feature_count: 2,
+          target_column_name: "diagnosis",
+        }],
+      }));
+    }
+    if (url.startsWith("/api/ml/datasets/8/")) {
+      return Promise.resolve(jsonResponse({
+        id: 8,
+        name: "Tumor measurements",
+        description: "Workshop data",
+        target_column_name: "diagnosis",
+        metadata: { sample_identifier_column: "sample_id" },
+        features: [
+          { name: "radius", position: 0 },
+          { name: "texture", position: 1 },
+        ],
+        classes: ["Benign", "Malignant"],
+        count: 2,
+        page: 1,
+        page_size: 1,
+        pages: 2,
+        previous: null,
+        next: 2,
+        results: [{
+          id: 12,
+          sample_identifier: "S-1",
+          feature_values: [13.1, null],
+          class_label: "Benign",
+        }],
+      }));
+    }
 
     throw new Error(`Unexpected API request: ${url}`);
   });
@@ -226,6 +269,38 @@ test("previews a CSV before the user confirms dataset import", async () => {
   expect(importCall).toBeDefined();
   expect(importCall[1].body.get("confirm_import")).toBe("true");
   expect(container.textContent).toContain("Imported tumor: 2 samples and 2 input features.");
+});
+
+test("explores owned datasets and shows position-aligned X values separately from y", async () => {
+  await renderAuthenticatedApp();
+  await clickButton("Machine Learning");
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  expect(container.textContent).toContain("Tumor measurements");
+  expect(container.textContent).toContain("2 samples");
+  await clickButton("Explore");
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  expect(global.fetch).toHaveBeenCalledWith(
+    "/api/ml/datasets/8/?page=1",
+    expect.objectContaining({ headers: { Authorization: "Token test-token" } })
+  );
+  expect(container.textContent).toContain("radius (X)");
+  expect(container.textContent).toContain("texture (X)");
+  expect(container.textContent).toContain("diagnosis (y)");
+  expect(container.textContent).toContain("13.1");
+  expect(container.textContent).toContain("—");
+  expect(container.textContent).toContain("Benign");
+
+  await clickButton("Next samples");
+  expect(global.fetch).toHaveBeenCalledWith(
+    "/api/ml/datasets/8/?page=2",
+    expect.any(Object)
+  );
 });
 
 test("keeps Image Processing and user settings available", async () => {
