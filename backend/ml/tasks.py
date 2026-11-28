@@ -7,12 +7,22 @@ from celery import shared_task
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
-import joblib
 
 from .models import TrainedModel, TrainingJob
-from .training import TrainingValidationError, fit_random_forest
+from .training_options import TrainingValidationError
 
 logger = logging.getLogger(__name__)
+
+
+def _delete_artifact(model, artifact_name):
+    """Best-effort cleanup if storage succeeded but database persistence failed."""
+    if model is None or not artifact_name:
+        return
+    try:
+        model.model_file.storage.delete(artifact_name)
+    except Exception:
+        logger.exception("Could not remove orphaned model artifact %s", artifact_name)
+
 
 @shared_task(name="ml.celery_health_check")
 def celery_health_check():
@@ -31,13 +41,15 @@ def train_classification_job(job_id):
     job.started_at = timezone.now()
     job.completed_at = None
     job.error_message = ""
-    job.save(
-        update_fields=("status", "started_at", "completed_at", "error_message")
-    )
+    job.save(update_fields=("status", "started_at", "completed_at", "error_message"))
 
     trained_model = None
     artifact_name = None
     try:
+        import joblib
+
+        from .training import fit_random_forest
+
         pipeline, metrics, params, metadata = fit_random_forest(
             job.dataset, job.hyperparameters
         )
@@ -73,29 +85,23 @@ def train_classification_job(job_id):
                 )
             )
     except TrainingValidationError as error:
-        if trained_model is not None and artifact_name:
-            trained_model.model_file.storage.delete(artifact_name)
+        _delete_artifact(trained_model, artifact_name)
         job.status = TrainingJob.Status.FAILED
         job.metrics = {}
         job.error_message = str(error)
         job.completed_at = timezone.now()
-        job.save(
-            update_fields=("status", "metrics", "error_message", "completed_at")
-        )
+        job.save(update_fields=("status", "metrics", "error_message", "completed_at"))
         return {"job_id": job.pk, "status": job.status}
     except Exception:
         logger.exception("Training job %s failed", job.pk)
-        if trained_model is not None and artifact_name:
-            trained_model.model_file.storage.delete(artifact_name)
+        _delete_artifact(trained_model, artifact_name)
         job.status = TrainingJob.Status.FAILED
         job.metrics = {}
         job.error_message = (
             "Training failed unexpectedly. Please retry or contact the instructor."
         )
         job.completed_at = timezone.now()
-        job.save(
-            update_fields=("status", "metrics", "error_message", "completed_at")
-        )
+        job.save(update_fields=("status", "metrics", "error_message", "completed_at"))
         return {"job_id": job.pk, "status": job.status}
 
     return {"job_id": job.pk, "status": job.status}

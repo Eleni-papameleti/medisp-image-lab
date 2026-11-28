@@ -183,3 +183,50 @@ python manage.py test ml.test_training_models
 ```
 
 The synthetic `sample_data/histology_features.csv` dataset has enough examples per class and includes missing numeric cells, making it useful for the complete classroom run. Do not use its synthetic values as clinical data.
+
+## MIL-45 — Asynchronous training REST API
+
+Jira: [MIL-45 — Backend: Add asynchronous training API](https://george-xenogiannopoulos.atlassian.net/browse/MIL-45).
+
+### Learning objectives
+
+- compare a synchronous HTTP request with queued background work
+- follow a job through `PENDING`, `RUNNING`, and a terminal state
+- scope job status and model files to the dataset owner
+- understand why a response should not claim success until both metrics and the artifact are saved
+
+### Architecture and endpoints
+
+The training request validates ownership, algorithm, and the small hyperparameter allowlist; creates a `PENDING` row; and dispatches `train_classification_job.delay(job_id)`. It returns HTTP `202` and the job record while the Celery worker fits the model. A broker failure marks the record `FAILED` and returns a clear `503` response.
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /api/ml/training-jobs/` | Queue training for an owned dataset; accepts `dataset_id`, `algorithm`, and optional `hyperparameters`. |
+| `GET /api/ml/training-jobs/` | List the authenticated user's jobs, newest first, with bounded pagination. |
+| `GET /api/ml/training-jobs/<id>/` | Poll one owned job and read its state, metrics, error, and model metadata. |
+| `GET /api/ml/training-jobs/<id>/download/` | Stream the owner's saved `.joblib` artifact. |
+
+All four endpoints use the application's existing DRF token authentication. The API filters jobs by `dataset__owner`; a job ID or artifact belonging to another account is treated as not found. Downloads read through the model's Django storage field and never return a local filesystem path.
+
+The worker marks the job `RUNNING`, performs validation and training, then saves the artifact and metrics before setting `COMPLETED`. Validation errors are returned on the job; unexpected failures are logged server-side and shown as a safe retry message. No task performs fitting in the request process, and no socket or percentage-progress channel is used.
+
+### Implementation steps
+
+1. Add owner-filtered list, create, and detail views for TrainingJob.
+2. Validate that the selected dataset belongs to the signed-in user and that Random Forest parameters are supported and bounded.
+3. Create the job and enqueue the Celery task; store the returned task identifier without overwriting state changes made by a fast worker.
+4. Handle queue failures as a persisted `FAILED` state rather than leaving a misleading pending job.
+5. Poll the job detail resource for status and result data.
+6. Stream the model through an authenticated, owner-scoped download endpoint.
+7. Test authentication, access isolation, dispatch, worker success/failure, broker failure, and file downloads.
+
+### Verification
+
+From `backend/`:
+
+```bash
+python manage.py test ml.test_training_api
+python manage.py test ml.test_training_pipeline
+```
+
+For an end-to-end run, start Docker Compose and create an account and dataset using the existing UI. Submit a training request, poll its returned ID, confirm the job reaches a terminal state, and download the artifact. Repeat the status and download requests as a different user; they should not reveal the job or file.
