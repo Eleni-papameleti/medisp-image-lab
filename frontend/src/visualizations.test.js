@@ -1,3 +1,6 @@
+import { readFileSync } from "fs";
+import path from "path";
+
 import {
   buildHistogram,
   buildScatterPlot,
@@ -77,4 +80,42 @@ test("returns safe empty chart data and handles a constant histogram value", () 
     legend: [{ label: "Samples", color: "#0f766e" }],
   });
   expect(buildHistogram([{ feature_values: [4] }], 0).values).toEqual([4]);
+});
+
+test("maps the committed synthetic CSV into chart-ready feature and class data", () => {
+  const fixturePath = path.resolve(
+    __dirname,
+    "../../sample_data/histology_features.csv"
+  );
+  const [headerLine, ...dataLines] = readFileSync(fixturePath, "utf-8")
+    .trim()
+    .split(/\r?\n/);
+  const headers = headerLine.split(",");
+  const featureHeaders = headers.slice(1, -1);
+  const featureDefinitions = featureHeaders.map((name, position) => ({ name, position }));
+  const chartSamples = dataLines.map((line, rowIndex) => {
+    const cells = line.split(",");
+    return {
+      id: rowIndex + 1,
+      feature_values: cells.slice(1, -1).map((value) => value === "" ? null : Number(value)),
+      class_label: cells[cells.length - 1],
+    };
+  });
+  const classes = [...new Set(chartSamples.map((sample) => sample.class_label))];
+  const numericFeatures = getNumericFeatures(featureDefinitions, chartSamples);
+  const histogram = buildHistogram(chartSamples, 0);
+  const scatter = buildScatterPlot(chartSamples, 0, 1, classes);
+
+  expect(chartSamples).toHaveLength(300);
+  expect(classes.sort()).toEqual(["Benign", "Malignant"]);
+  expect(numericFeatures).toHaveLength(12);
+  expect(histogram.values.length).toBeLessThan(300);
+  expect(histogram.bins.reduce((count, bin) => count + bin.count, 0)).toBe(
+    histogram.values.length
+  );
+  expect(scatter.totalPointCount).toBeGreaterThan(250);
+  expect(scatter.points.every((point) => ["Benign", "Malignant"].includes(point.label))).toBe(true);
+  expect(scatter.points.find((point) => point.label === "Benign").color).not.toBe(
+    scatter.points.find((point) => point.label === "Malignant").color
+  );
 });

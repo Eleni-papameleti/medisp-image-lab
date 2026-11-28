@@ -128,6 +128,10 @@ npm test -- --watchAll=false --runInBand
 npm run build
 ```
 
+### Synthetic histology example
+
+The repository includes [`sample_data/histology_features.csv`](sample_data/histology_features.csv), a synthetic-only 300-row dataset with 12 numeric inputs, `image_id`, `label`, and 2% missing input cells. It is generated reproducibly with `python sample_data/generate_dataset.py`. Read [`sample_data/README.md`](sample_data/README.md) before using it; its values are not clinical measurements. For classroom screenshots, keep “Synthetic” or “educational only” in the dataset name when importing.
+
 ## MIL-39 — Owner-only Dataset Explorer
 
 Jira: [MIL-39 — Build owner-only Dataset Explorer](https://george-xenogiannopoulos.atlassian.net/browse/MIL-39).
@@ -276,6 +280,63 @@ Run the repository formatting and lint checks from the project root:
 ```bash
 pre-commit run --all-files
 ```
+
+## Optional homework — Import multiple CSV files into one dataset
+
+### Challenge: Import multiple CSV files into one dataset
+
+Extend the CSV import flow so students can upload `benign.csv` and `malignant.csv` together. Each file contains one class of samples and the same input feature columns, but no target column. Infer each sample's class from the filename and save both files as one owner-owned `Dataset`.
+
+This is an optional student exercise; its solution is not implemented in the Day 5 application.
+
+### Learning objectives
+
+- combine multiple source files while preserving a consistent feature order
+- derive class labels from validated filenames
+- reuse `DatasetClass`, `DatasetFeature`, and `DatasetSample` for one combined classification dataset
+- validate all inputs before saving and use a transaction for atomic import
+
+### Functional requirements
+
+- Accept both CSV files in one preview/import flow: `benign.csv` and `malignant.csv`.
+- Infer the class label from each filename, case-insensitively. Accept the exact basenames `benign.csv` and `malignant.csv`.
+- Require both files to have the same input feature headers in the same order. Neither file contains a target column.
+- Support an optional `image_id` column as the sample identifier; do not store it as an input feature.
+- Preserve the existing numeric conversion and missing-value behavior for input features.
+- Preview the combined sample count, feature count, source filenames, class counts, and a bounded sample of rows before confirmation.
+- On explicit confirmation, create one dataset, one ordered set of `DatasetFeature` rows, the `Benign` and `Malignant` `DatasetClass` rows, and all samples with their filename-derived class labels.
+- Keep authentication, owner assignment, and atomic rollback behavior.
+
+### Acceptance criteria
+
+- A valid pair previews as one dataset with two classes and the combined row count; preview creates no database records.
+- Every sample from `benign.csv` receives the `Benign` class and every sample from `malignant.csv` receives the `Malignant` class.
+- The stored input features match the shared headers and order; identifiers, missing values, and class labels remain separate from `X`.
+- A single confirmed import creates one dataset with both classes and all samples. A failed import leaves no partial records.
+- Missing files, unexpected filenames, mismatched headers, and malformed rows produce a clear validation message before persistence.
+- Tests cover preview without writes, filename-to-class mapping, header mismatch, missing values, authentication, owner assignment, atomic rollback, and a successful combined import.
+
+### Suggested implementation steps
+
+1. Change the upload form to accept a pair of files while keeping the current single-file flow available.
+2. Validate that both filenames map unambiguously to the supported classes.
+3. Parse and validate each CSV independently, then compare the ordered input headers.
+4. Convert rows into a common internal representation containing identifier, input values, and filename-derived class name.
+5. Build a combined preview and class-count summary without creating model records.
+6. On confirmation, create one dataset and its features, classes, and samples inside one transaction.
+7. Add focused API and React tests for valid and invalid pairs, then verify the Explorer and charts using the imported dataset.
+
+### Verification instructions
+
+1. Prepare small `benign.csv` and `malignant.csv` files with matching `image_id` and numeric feature headers, no target column, and at least one missing feature value.
+2. Preview both files and confirm the combined counts, two inferred classes, feature order, and missing-value display. Check that no dataset appears before confirmation.
+3. Confirm import and inspect the single dataset in the Dataset Explorer. Verify class labels, input columns, sample IDs, pagination, histogram, and class-colored scatter plot.
+4. Try an unexpected filename and a second file with reordered or missing columns. Confirm both are rejected before any records are saved.
+5. Run `python manage.py test` from `backend/` and `npm test -- --watchAll=false --runInBand` from `frontend/`.
+
+Example Codex prompt:
+
+> Extend the Day 5 CSV importer for the optional multi-file homework: preview and import `benign.csv` and `malignant.csv` together as one authenticated dataset. Infer `DatasetClass` from each filename, require matching ordered feature headers, keep identifiers and missing values separate from X, and persist only after confirmation in one transaction. Add tests for valid pairs, invalid names and headers, owner isolation, and rollback. Do not change the existing single-file import behavior, update Day_5.md, and do not start Day 6.
 
 ## Later Day 5 work
 

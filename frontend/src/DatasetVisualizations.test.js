@@ -1,5 +1,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
+import { readFileSync } from "fs";
+import path from "path";
 
 import DatasetVisualizations from "./DatasetVisualizations";
 
@@ -84,4 +86,37 @@ test("renders unlabelled and empty datasets without crashing", () => {
   renderChart([{ id: 2, feature_values: ["unknown", "also unknown"], class_label: null }], []);
   expect(container.textContent).toContain("This dataset has no numeric input features to chart.");
   expect(container.querySelectorAll("svg")).toHaveLength(0);
+});
+
+test("renders both charts from the committed synthetic histology data", () => {
+  const fixturePath = path.resolve(
+    __dirname,
+    "../../sample_data/histology_features.csv"
+  );
+  const [headerLine, ...dataLines] = readFileSync(fixturePath, "utf-8")
+    .trim()
+    .split(/\r?\n/);
+  const headers = headerLine.split(",");
+  const features = headers.slice(1, -1).map((name, position) => ({ name, position }));
+  const samples = dataLines.map((line, index) => {
+    const cells = line.split(",");
+    return {
+      id: index + 1,
+      feature_values: cells.slice(1, -1).map((value) => value === "" ? null : Number(value)),
+      class_label: cells[cells.length - 1],
+    };
+  });
+  const classes = [...new Set(samples.map((sample) => sample.class_label))];
+
+  act(() => {
+    root.render(
+      <DatasetVisualizations features={features} samples={samples} classes={classes} />
+    );
+  });
+
+  expect(container.querySelector('svg[aria-label="Histogram of mean_intensity"]')).not.toBeNull();
+  expect(container.querySelector('svg[aria-label="Scatter plot of mean_intensity by intensity_std"]')).not.toBeNull();
+  expect(container.querySelectorAll("circle").length).toBeGreaterThan(250);
+  expect(container.querySelector('[aria-label="Class label colors"]').textContent).toContain("Benign");
+  expect(container.querySelector('[aria-label="Class label colors"]').textContent).toContain("Malignant");
 });

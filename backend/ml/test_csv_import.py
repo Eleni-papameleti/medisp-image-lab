@@ -1,5 +1,8 @@
 """API tests for CSV preview and confirmed dataset import."""
 
+import csv
+from io import StringIO
+from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -12,6 +15,9 @@ from .models import Dataset, DatasetClass, DatasetFeature, DatasetSample, Featur
 
 CSV_CONTENT = (
     "sample_id,diagnosis,radius,texture\n" "S-1,Benign,13.1,\n" "S-2,Malignant,14,2.2\n"
+)
+SYNTHETIC_HISTOLOGY_CSV = (
+    Path(__file__).resolve().parents[2] / "sample_data" / "histology_features.csv"
 )
 
 
@@ -246,3 +252,93 @@ class CSVPreviewAndImportTests(APITestCase):
         self.assertFalse(DatasetFeature.objects.exists())
         self.assertFalse(DatasetClass.objects.exists())
         self.assertFalse(DatasetSample.objects.exists())
+
+    def test_synthetic_histology_file_previews_imports_and_explores(self):
+        csv_bytes = SYNTHETIC_HISTOLOGY_CSV.read_bytes()
+        csv_text = csv_bytes.decode("utf-8")
+        source_rows = list(csv.DictReader(StringIO(csv_text)))
+        feature_names = list(source_rows[0])[1:-1]
+
+        preview_response = self.client.post(
+            "/api/ml/csv/preview/",
+            {
+                "file": upload_csv(csv_bytes, "histology_features.csv"),
+            },
+            format="multipart",
+        )
+
+        self.assertEqual(preview_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(preview_response.data["sample_count"], 300)
+        self.assertEqual(preview_response.data["feature_count"], 12)
+        self.assertEqual(preview_response.data["feature_names"], feature_names)
+        self.assertEqual(preview_response.data["target_column_name"], "label")
+        self.assertEqual(preview_response.data["sample_identifier_column"], "image_id")
+        self.assertEqual(set(preview_response.data["classes"]), {"Benign", "Malignant"})
+        self.assertEqual(len(preview_response.data["classes"]), 2)
+        self.assertFalse(Dataset.objects.exists())
+
+        import_response = self.client.post(
+            "/api/ml/csv/import/",
+            {
+                "file": upload_csv(csv_bytes, "histology_features.csv"),
+                "confirm_import": "true",
+                "dataset_name": "Synthetic histology features (educational only)",
+            },
+            format="multipart",
+        )
+
+        self.assertEqual(import_response.status_code, status.HTTP_201_CREATED)
+        dataset = Dataset.objects.get(pk=import_response.data["dataset"]["id"])
+        self.assertEqual(dataset.owner, self.owner)
+        self.assertEqual(dataset.target_column_name, "label")
+        self.assertEqual(dataset.metadata["sample_identifier_column"], "image_id")
+        self.assertEqual(dataset.samples.count(), 300)
+        self.assertEqual(dataset.classes.count(), 2)
+        self.assertEqual(
+            set(dataset.classes.values_list("name", flat=True)),
+            {"Benign", "Malignant"},
+        )
+        self.assertEqual(
+            list(
+                dataset.dataset_features.order_by("position").values_list(
+                    "feature__name", "position"
+                )
+            ),
+            [(name, index) for index, name in enumerate(feature_names)],
+        )
+        samples = list(dataset.samples.select_related("class_label").order_by("id"))
+        self.assertEqual(len({sample.sample_identifier for sample in samples}), 300)
+        self.assertEqual(
+            sum(value is None for sample in samples for value in sample.feature_values),
+            72,
+        )
+        self.assertTrue(
+            all(
+                len(sample.feature_values) == 12
+                and sample.class_label.name in {"Benign", "Malignant"}
+                for sample in samples
+            )
+        )
+
+        list_response = self.client.get("/api/ml/datasets/")
+        detail_response = self.client.get(
+            f"/api/ml/datasets/{dataset.pk}/?page=1&page_size=100"
+        )
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(list_response.data["results"][0]["sample_count"], 300)
+        self.assertEqual(list_response.data["results"][0]["feature_count"], 12)
+        self.assertEqual(detail_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [feature["name"] for feature in detail_response.data["features"]],
+            feature_names,
+        )
+        self.assertEqual(detail_response.data["count"], 300)
+        self.assertEqual(len(detail_response.data["results"]), 100)
+        self.assertEqual(
+            detail_response.data["results"][0]["feature_values"],
+            samples[0].feature_values,
+        )
+        self.assertEqual(
+            detail_response.data["results"][0]["class_label"],
+            samples[0].class_label.name,
+        )
