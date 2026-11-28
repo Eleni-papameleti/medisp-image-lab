@@ -15,7 +15,15 @@ function App() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [originalImageUrl, setOriginalImageUrl] = useState("");
   const [processedImageUrl, setProcessedImageUrl] = useState("");
+  const [csvFile, setCsvFile] = useState(null);
+  const [csvDatasetName, setCsvDatasetName] = useState("");
+  const [csvPreview, setCsvPreview] = useState(null);
+  const [csvTargetColumn, setCsvTargetColumn] = useState("");
+  const [csvIdentifierColumn, setCsvIdentifierColumn] = useState("");
+  const [csvPreviewOptions, setCsvPreviewOptions] = useState(null);
+  const [csvSuccessMessage, setCsvSuccessMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isCsvLoading, setIsCsvLoading] = useState(false);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
   const [isSavingName, setIsSavingName] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -260,6 +268,117 @@ function App() {
     }
   };
 
+  const handleCsvFileChange = (event) => {
+    const file = event.target.files?.[0] || null;
+    setCsvFile(file);
+    setCsvPreview(null);
+    setCsvTargetColumn("");
+    setCsvIdentifierColumn("");
+    setCsvPreviewOptions(null);
+    setCsvSuccessMessage("");
+    setErrorMessage("");
+    setCsvDatasetName(file ? file.name.replace(/\.[^.]+$/, "") : "");
+  };
+
+  const handleCsvPreview = async () => {
+    if (!csvFile) {
+      return;
+    }
+
+    setIsCsvLoading(true);
+    setErrorMessage("");
+    setCsvSuccessMessage("");
+    const formData = new FormData();
+    formData.append("file", csvFile);
+    if (csvPreviewOptions) {
+      formData.append("target_column", csvTargetColumn);
+      formData.append("identifier_column", csvIdentifierColumn || "none");
+    }
+
+    try {
+      const response = await fetch("/api/ml/csv/preview/", {
+        method: "POST",
+        headers: authHeaders,
+        body: formData,
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not preview this CSV file.");
+      }
+
+      setCsvPreview(data);
+      setCsvTargetColumn(data.target_column_name);
+      setCsvIdentifierColumn(data.sample_identifier_column || "");
+      setCsvPreviewOptions({
+        targetColumn: data.target_column_name,
+        identifierColumn: data.sample_identifier_column || "",
+      });
+      if (!csvDatasetName.trim()) {
+        setCsvDatasetName(csvFile.name.replace(/\.[^.]+$/, ""));
+      }
+    } catch (error) {
+      setErrorMessage(error.message || "Could not preview this CSV file.");
+      setCsvPreview(null);
+      setCsvPreviewOptions(null);
+    } finally {
+      setIsCsvLoading(false);
+    }
+  };
+
+  const handleCsvImport = async () => {
+    if (!csvFile || !csvPreview) {
+      return;
+    }
+
+    setIsCsvLoading(true);
+    setErrorMessage("");
+    setCsvSuccessMessage("");
+    const formData = new FormData();
+    formData.append("file", csvFile);
+    formData.append("confirm_import", "true");
+    formData.append("dataset_name", csvDatasetName.trim());
+    formData.append("target_column", csvTargetColumn);
+    formData.append("identifier_column", csvIdentifierColumn || "none");
+
+    try {
+      const response = await fetch("/api/ml/csv/import/", {
+        method: "POST",
+        headers: authHeaders,
+        body: formData,
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not import this dataset.");
+      }
+
+      setCsvSuccessMessage(
+        `Imported ${data.dataset.name}: ${data.dataset.sample_count} samples and ${data.dataset.feature_count} input features.`
+      );
+      setCsvPreview(null);
+      setCsvPreviewOptions(null);
+    } catch (error) {
+      setErrorMessage(error.message || "Could not import this dataset.");
+    } finally {
+      setIsCsvLoading(false);
+    }
+  };
+
+  const isCsvPreviewCurrent =
+    csvPreview &&
+    csvPreviewOptions &&
+    csvTargetColumn === csvPreviewOptions.targetColumn &&
+    csvIdentifierColumn === csvPreviewOptions.identifierColumn;
+
+  const formatFileSize = (size) => {
+    if (size < 1024) {
+      return `${size} bytes`;
+    }
+    if (size < 1024 * 1024) {
+      return `${(size / 1024).toFixed(1)} KB`;
+    }
+    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
   const displayName = [user?.first_name, user?.last_name].filter(Boolean).join(" ").trim();
   const fontScale = profile.font_size === "small" ? "14px" : profile.font_size === "large" ? "18px" : "16px";
   const moduleTitle = {
@@ -375,10 +494,149 @@ function App() {
         {selectedModule === "machine-learning" && (
           <section className="module-placeholder" aria-labelledby="machine-learning-title">
             <h2 id="machine-learning-title">Machine Learning</h2>
-            <p className="lead-text">The Machine Learning workspace is ready.</p>
-            <p className="muted-text">
-              Dataset tools will be added in the next steps of the seminar.
+            <p className="lead-text">
+              The Machine Learning workspace is ready. Preview a classification CSV before saving its dataset.
             </p>
+
+            <div className="csv-upload-panel">
+              <label className="csv-field">
+                Dataset name
+                <input
+                  type="text"
+                  value={csvDatasetName}
+                  onChange={(event) => setCsvDatasetName(event.target.value)}
+                  placeholder="For example, Tumor measurements"
+                  maxLength={255}
+                />
+              </label>
+              <label className="csv-field">
+                CSV file
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={handleCsvFileChange}
+                  aria-label="CSV file"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={handleCsvPreview}
+                disabled={!csvFile || isCsvLoading}
+              >
+                {isCsvLoading ? "Working..." : "Preview CSV"}
+              </button>
+            </div>
+
+            {csvSuccessMessage && (
+              <p className="success-text" role="status">
+                {csvSuccessMessage}
+              </p>
+            )}
+
+            {csvPreview && (
+              <div className="csv-preview-panel">
+                <div className="csv-summary-grid">
+                  <div><span>File</span><strong>{csvPreview.filename}</strong></div>
+                  <div><span>File size</span><strong>{formatFileSize(csvPreview.file_size_bytes)}</strong></div>
+                  <div><span>Samples</span><strong>{csvPreview.sample_count}</strong></div>
+                  <div><span>Input features</span><strong>{csvPreview.feature_count}</strong></div>
+                </div>
+
+                <div className="csv-selection-grid">
+                  <label className="csv-field">
+                    Classification target (y)
+                    <select
+                      value={csvTargetColumn}
+                      onChange={(event) => setCsvTargetColumn(event.target.value)}
+                    >
+                      {csvPreview.headers.map((header) => (
+                        <option key={header} value={header}>{header}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="csv-field">
+                    Sample identifier (optional)
+                    <select
+                      value={csvIdentifierColumn}
+                      onChange={(event) => setCsvIdentifierColumn(event.target.value)}
+                    >
+                      <option value="">No identifier column</option>
+                      {csvPreview.headers.map((header) => (
+                        <option key={header} value={header}>{header}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleCsvPreview}
+                    disabled={isCsvLoading}
+                  >
+                    Refresh Preview
+                  </button>
+                </div>
+
+                <p className="muted-text">
+                  X uses: {csvPreview.feature_names.join(", ")}. The target column
+                  “{csvPreview.target_column_name}” is stored separately as y.
+                  {csvPreview.sample_identifier_column && (
+                    <> Identifier: {csvPreview.sample_identifier_column}.</>
+                  )}
+                </p>
+                <div className="csv-classes">
+                  <strong>Classes</strong>
+                  {csvPreview.classes.map((className) => (
+                    <span className="class-chip" key={className}>{className}</span>
+                  ))}
+                </div>
+
+                {!isCsvPreviewCurrent && (
+                  <p className="status-text" role="status">
+                    Refresh the preview after changing the target or identifier before confirming.
+                  </p>
+                )}
+
+                <div className="csv-table-wrap">
+                  <table className="csv-preview-table">
+                    <thead>
+                      <tr>
+                        {csvPreview.sample_identifier_column && (
+                          <th>{csvPreview.sample_identifier_column}</th>
+                        )}
+                        {csvPreview.feature_names.map((featureName) => (
+                          <th key={featureName}>{featureName} (X)</th>
+                        ))}
+                        <th>{csvPreview.target_column_name} (y)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {csvPreview.preview_rows.map((row, rowIndex) => (
+                        <tr key={`${row.sample_identifier || "sample"}-${rowIndex}`}>
+                          {csvPreview.sample_identifier_column && (
+                            <td>{row.sample_identifier || "—"}</td>
+                          )}
+                          {row.feature_values.map((value, valueIndex) => (
+                            <td key={`${rowIndex}-${valueIndex}`}>
+                              {value === null ? "—" : value}
+                            </td>
+                          ))}
+                          <td>{row.class_label || "Unlabeled"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="actions-row">
+                  <button
+                    type="button"
+                    onClick={handleCsvImport}
+                    disabled={!isCsvPreviewCurrent || !csvDatasetName.trim() || isCsvLoading}
+                  >
+                    {isCsvLoading ? "Importing..." : "Confirm Import"}
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         )}
 

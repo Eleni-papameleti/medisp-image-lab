@@ -265,3 +265,99 @@ select {
 .error-text {
   color: #c5163c;
 }
+
+.success-text {
+  color: #047857;
+  font-weight: 600;
+}
+
+.csv-upload-panel,
+.csv-selection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin: 16px 0;
+}
+
+.csv-field {
+  display: grid;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.csv-preview-panel {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.csv-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.csv-summary-grid > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.csv-summary-grid span {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.csv-summary-grid strong {
+  overflow-wrap: anywhere;
+}
+
+.csv-classes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.class-chip {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+}
+
+.csv-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.csv-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.csv-preview-table th,
+.csv-preview-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.csv-preview-table th {
+  background: var(--card);
+  color: var(--muted);
+}
+
+.csv-preview-table tbody tr:last-child td {
+  border-bottom: 0;
+}

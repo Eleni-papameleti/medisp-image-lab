@@ -273,6 +273,10 @@ class DatasetMigrationTests(TestCase):
             ("ml", "0002_dataset_integrity_triggers"), loader.applied_migrations
         )
         self.assertIn(("ml", "0003_classification_targets"), loader.applied_migrations)
+        self.assertIn(
+            ("ml", "0004_datasetsample_sample_identifier"),
+            loader.applied_migrations,
+        )
 
         tables = set(connection.introspection.table_names())
         self.assertIn("auth_user", tables)

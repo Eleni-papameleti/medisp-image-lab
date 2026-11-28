@@ -85,6 +85,41 @@ beforeEach(() => {
     if (url === "/api/process-image/") {
       return Promise.resolve(jsonResponse({ image: "processed-image-data" }));
     }
+    if (url === "/api/ml/csv/preview/") {
+      return Promise.resolve(jsonResponse({
+        filename: "tumor.csv",
+        file_size_bytes: 64,
+        sample_count: 2,
+        feature_count: 2,
+        feature_names: ["radius", "texture"],
+        target_column_name: "diagnosis",
+        sample_identifier_column: "sample_id",
+        classes: ["Benign", "Malignant"],
+        headers: ["sample_id", "diagnosis", "radius", "texture"],
+        preview_rows: [
+          {
+            sample_identifier: "S-1",
+            feature_values: [13.1, null],
+            class_label: "Benign",
+          },
+          {
+            sample_identifier: "S-2",
+            feature_values: [14.0, 2.2],
+            class_label: "Malignant",
+          },
+        ],
+      }));
+    }
+    if (url === "/api/ml/csv/import/") {
+      return Promise.resolve(jsonResponse({
+        detail: "Dataset imported successfully.",
+        dataset: {
+          name: "tumor",
+          sample_count: 2,
+          feature_count: 2,
+        },
+      }));
+    }
 
     throw new Error(`Unexpected API request: ${url}`);
   });
@@ -146,6 +181,51 @@ test("shows module selection after login and keeps logout available", async () =
   await clickButton("Logout");
   expect(container.textContent).toContain("Day 4 Login");
   expect(localStorage.getItem("medispToken")).toBeNull();
+});
+
+test("previews a CSV before the user confirms dataset import", async () => {
+  await renderAuthenticatedApp();
+  await clickButton("Machine Learning");
+
+  const fileInput = container.querySelector('input[aria-label="CSV file"]');
+  const csv = new File(
+    ["sample_id,diagnosis,radius,texture\nS-1,Benign,13.1,\n"],
+    "tumor.csv",
+    { type: "text/csv" }
+  );
+  await act(async () => {
+    Object.defineProperty(fileInput, "files", {
+      configurable: true,
+      value: [csv],
+    });
+    fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  await clickButton("Preview CSV");
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  expect(global.fetch).toHaveBeenCalledWith(
+    "/api/ml/csv/preview/",
+    expect.objectContaining({ method: "POST" })
+  );
+  expect(container.textContent).toContain("tumor.csv");
+  expect(container.textContent).toContain("Input features");
+  expect(container.textContent).toContain("Benign");
+  expect(container.textContent).toContain("diagnosis (y)");
+
+  await clickButton("Confirm Import");
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  const importCall = global.fetch.mock.calls.find(
+    ([url]) => url === "/api/ml/csv/import/"
+  );
+  expect(importCall).toBeDefined();
+  expect(importCall[1].body.get("confirm_import")).toBe("true");
+  expect(container.textContent).toContain("Imported tumor: 2 samples and 2 input features.");
 });
 
 test("keeps Image Processing and user settings available", async () => {

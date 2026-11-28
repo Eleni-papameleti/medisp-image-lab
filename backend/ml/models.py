@@ -197,6 +197,7 @@ class DatasetSample(models.Model):
         null=True,
         blank=True,
     )
+    sample_identifier = models.CharField(max_length=255, blank=True)
     feature_values = models.JSONField(default=list, encoder=CompactJSONEncoder)
     created_at = models.DateTimeField(auto_now_add=True)
 

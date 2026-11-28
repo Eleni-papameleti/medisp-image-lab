@@ -15,7 +15,17 @@ By the end of this milestone, students should be able to:
 
 Day 5 starts a Machine Learning area in MedISP Image Lab while keeping the existing Image Processing application working.
 
-This checkpoint covers Jira tasks [MIL-36](https://george-xenogiannopoulos.atlassian.net/browse/MIL-36) and [MIL-37](https://george-xenogiannopoulos.atlassian.net/browse/MIL-37): the Django app foundation, authenticated module navigation, and initial dataset model layer.
+This checkpoint covers Jira tasks [MIL-36](https://george-xenogiannopoulos.atlassian.net/browse/MIL-36), [MIL-37](https://george-xenogiannopoulos.atlassian.net/browse/MIL-37), and [MIL-38](https://george-xenogiannopoulos.atlassian.net/browse/MIL-38): authenticated module navigation, classification dataset models, and confirmed CSV import.
+
+## Reproducing Day 5 from Day 4
+
+Start from the Day 4 checkpoint and create the seminar branch:
+
+```bash
+git switch -c day-5 day-4
+```
+
+Work through the Jira sections below in order. Each section records the intended architecture, student implementation steps, an example Codex prompt, and the checks for that stage. Keep the existing SQLite database and apply Django migrations; do not replace the database file.
 
 ## Django app foundation
 
@@ -71,12 +81,59 @@ From the project root, run the configured formatting and lint checks:
 pre-commit run --all-files
 ```
 
+## MIL-38 — CSV preview and confirmed import
+
+Jira: [MIL-38 — Backend: Add CSV preview and confirmed import](https://george-xenogiannopoulos.atlassian.net/browse/MIL-38).
+
+### Learning objectives
+
+- parse a CSV upload and report useful validation errors before database writes
+- separate a sample identifier, input columns `X`, and classification target `y`
+- preview a dataset and its classes before confirming an import
+- use an atomic transaction to avoid partially saved datasets
+
+### Architecture
+
+The authenticated `POST /api/ml/csv/preview/` endpoint uses the standard-library CSV reader and returns the filename, byte size, sample and feature counts, classes, and up to ten preview rows. It does not create database records. The target is suggested from common header names (or defaults to the last column); the sample identifier is suggested from common ID headers. Students can change either selection in the UI and refresh the preview.
+
+The Machine Learning screen displays file metadata, the chosen target and identifier, classes, and a table with input values and labels in separate columns. The user must click **Confirm Import** to call `POST /api/ml/csv/import/`. That endpoint validates the file again and requires `confirm_import=true`. It stores the target header and optional identifier header in `Dataset.metadata`, keeps identifiers on `DatasetSample.sample_identifier`, and writes only input values to the sample JSON array. Empty input cells become JSON `null`; numeric input columns are converted to numbers while categorical columns remain text.
+
+Dataset creation, feature positions, classes, and samples are written in one SQLite transaction. A failure rolls back all of them. Both endpoints require the current user's token, and imported datasets are owned by that user. CSV files are limited to 5 MB and UTF-8 text; malformed headers, duplicate columns, inconsistent row widths, and files without samples or any target class labels are rejected.
+
+### Implementation steps
+
+1. Add a CSV parser that checks the extension, size, encoding, header names, and row widths.
+2. Resolve the selected target and optional sample ID; define input columns as all remaining headers in CSV order.
+3. Return a bounded preview and class list without calling any model's create method.
+4. Add the authenticated confirmation endpoint and store the target header in dataset metadata.
+5. Create the dataset, classes, input features, identifiers, and X/y samples in one transaction.
+6. Add backend API tests and a React test for preview followed by explicit confirmation.
+
+Example Codex prompt:
+
+> Implement MIL-38 as an authenticated CSV preview and confirmed import flow. Validate UTF-8 CSV headers and row widths, identify the target and sample ID, return file and dataset statistics with a bounded X/y preview, and persist nothing before confirmation. Make confirmed imports atomic, add API and UI tests, and update Day_5.md.
+
+From `backend/`, verify migrations and backend tests:
+
+```bash
+python manage.py migrate
+python manage.py makemigrations --check
+python manage.py test
+```
+
+From `frontend/`, verify the CSV flow and production bundle:
+
+```bash
+npm test -- --watchAll=false --runInBand
+npm run build
+```
+
 ## Choosing a module after login
 
 After a successful login, the user sees two module choices:
 
 - **Image Processing** opens the existing image upload and grayscale workflow.
-- **Machine Learning** opens a simple placeholder screen for the new module.
+- **Machine Learning** opens the CSV preview and confirmed dataset import workspace.
 
 The **Choose Module** button returns the user to the selector. User Settings, theme and font-size controls, and Logout remain available in the authenticated application shell.
 
@@ -116,7 +173,7 @@ Run the backend tests from `backend/`:
 python manage.py test
 ```
 
-The suite covers authentication, profile behavior, the health endpoint, grayscale image processing, and the ML dataset models and migration.
+The suite covers authentication, profile behavior, the health endpoint, grayscale image processing, ML dataset migrations, and CSV preview/import behavior.
 
 Run the frontend tests and production build from `frontend/`:
 
@@ -133,4 +190,4 @@ pre-commit run --all-files
 
 ## Later Day 5 work
 
-CSV preview and import, the Dataset Explorer, and dataset visualizations are planned as separate tasks. They are not part of the MIL-37 model layer.
+The Dataset Explorer and dataset visualizations are planned for [MIL-39](https://george-xenogiannopoulos.atlassian.net/browse/MIL-39) and [MIL-40](https://george-xenogiannopoulos.atlassian.net/browse/MIL-40).
