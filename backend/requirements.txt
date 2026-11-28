@@ -1,5 +1,6 @@
 Django==5.2.7
 djangorestframework==3.16.1
+celery[redis]==5.7.0
 Pillow==11.3.0
 coverage==7.11.0
 pre-commit==4.3.0

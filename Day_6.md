@@ -1,0 +1,108 @@
+# Day 6 — Asynchronous Machine Learning Training with Celery
+
+## Learning goals
+
+By the end of this lesson, students should be able to:
+
+- explain why a long-running task should not keep an HTTP request open
+- distinguish Redis, which brokers messages, from a Celery worker, which executes tasks
+- configure a Django project to discover and dispatch Celery tasks
+- extend the existing application while keeping its SQLite database and services intact
+- build and persist an owner-scoped classification training job and model artifact
+
+## Starting point and scope
+
+Day 6 continues from the Day 5 checkpoint and the Machine Learning module, dataset models, CSV import, Dataset Explorer, and visualizations already in that branch.
+
+Create the implementation branch from the Day 5 checkpoint:
+
+```bash
+git switch day-5
+git switch -c day-6
+```
+
+This lesson is organized around [MIL-41 — Day 6](https://george-xenogiannopoulos.atlassian.net/browse/MIL-41) and its five subtasks. Each checkpoint is committed separately with its Jira key, and this document is expanded as the corresponding feature is implemented.
+
+The workshop focuses on one scikit-learn Random Forest classifier. Status is read through REST polling. WebSockets, Channels, live percentage progress, inference, deep learning, other algorithms, and hyperparameter optimization are out of scope.
+
+## MIL-42 — Celery and Redis foundation
+
+Jira: [MIL-42 — Backend: Configure Celery and Redis](https://george-xenogiannopoulos.atlassian.net/browse/MIL-42).
+
+### Learning objectives
+
+- explain the difference between a message broker and a worker
+- load Celery configuration from Django settings
+- run and inspect a worker alongside Django and React with Docker Compose
+
+### Architecture
+
+An HTTP request should create a small database record and enqueue a message, then return. Redis holds the queued message until a Celery worker receives it. The worker executes the Python task independently of the request process.
+
+The Django backend and worker use the same backend image, source mount, SQLite database file, and (for model artifacts) Django storage directory. The worker runs with concurrency one so two training tasks do not write to SQLite at the same time. Redis is reachable only on the internal Compose network; no host port is published.
+
+Celery is initialized in `backend/medisp_image_lab/celery.py`, imported by the project package, and configured from Django settings with the `CELERY_` prefix. Tasks are discovered from installed Django apps. The `ml.celery_health_check` task is a small task used to verify the queue before model training exists.
+
+### Implementation steps
+
+1. Add Celery with its Redis transport to `backend/requirements.txt`.
+2. Create the Celery application, load Django settings, and enable task autodiscovery.
+3. Read the broker URL from `CELERY_BROKER_URL`; keep a local Redis default for non-Compose development.
+4. Add an internal Redis service and a single-concurrency Celery worker to `docker-compose.yml`.
+5. Share the `backend/` mount between the web and worker services so they use the same SQLite and media files.
+6. Add a small health-check task and configuration/task tests.
+7. Document the service start-up, worker logs, ping check, and a queued task round trip.
+
+### Local development
+
+Start Redis locally, then run Django and the Celery worker in separate terminals from `backend/`:
+
+```bash
+export CELERY_BROKER_URL=redis://127.0.0.1:6379/0
+python manage.py runserver
+```
+
+```bash
+cd backend
+export CELERY_BROKER_URL=redis://127.0.0.1:6379/0
+celery -A medisp_image_lab worker --loglevel=INFO --concurrency=1
+```
+
+### Docker Compose verification
+
+From the repository root:
+
+```bash
+docker compose config
+docker compose up --build -d
+docker compose logs --tail=50 worker
+docker compose exec worker celery -A medisp_image_lab inspect ping
+```
+
+Submit the sample task from the backend container and wait for its result:
+
+```bash
+docker compose exec backend python manage.py shell -c "from ml.tasks import celery_health_check; result = celery_health_check.delay(); print(result.id, result.get(timeout=10))"
+```
+
+Expected task result: `celery worker ready`. A healthy worker log includes `ready`, and `inspect ping` should report a `pong` response.
+
+### Testing
+
+From `backend/`:
+
+```bash
+python manage.py test ml.test_celery
+python manage.py test
+```
+
+The unit test executes the health-check task directly to verify task registration and return behavior. The Compose round trip above verifies that the message actually passes through Redis and a running worker.
+
+## Remaining checkpoints
+
+The following sections are filled in as each Jira task is implemented:
+
+- [MIL-43 — TrainingJob and TrainedModel](https://george-xenogiannopoulos.atlassian.net/browse/MIL-43)
+- [MIL-44 — Classification training pipeline](https://george-xenogiannopoulos.atlassian.net/browse/MIL-44)
+- [MIL-45 — Asynchronous training API](https://george-xenogiannopoulos.atlassian.net/browse/MIL-45)
+- [MIL-46 — React training UI](https://george-xenogiannopoulos.atlassian.net/browse/MIL-46)
