@@ -138,6 +138,7 @@ beforeEach(() => {
       }));
     }
     if (url.startsWith("/api/ml/datasets/8/")) {
+      const page = Number(new URL(url, window.location.origin).searchParams.get("page") || 1);
       return Promise.resolve(jsonResponse({
         id: 8,
         name: "Tumor measurements",
@@ -150,16 +151,21 @@ beforeEach(() => {
         ],
         classes: ["Benign", "Malignant"],
         count: 2,
-        page: 1,
+        page,
         page_size: 1,
         pages: 2,
-        previous: null,
-        next: 2,
-        results: [{
+        previous: page > 1 ? page - 1 : null,
+        next: page < 2 ? page + 1 : null,
+        results: [page === 1 ? {
           id: 12,
           sample_identifier: "S-1",
           feature_values: [13.1, null],
           class_label: "Benign",
+        } : {
+          id: 13,
+          sample_identifier: "S-2",
+          feature_values: [14.0, 2.2],
+          class_label: "Malignant",
         }],
       }));
     }
@@ -295,6 +301,16 @@ test("explores owned datasets and shows position-aligned X values separately fro
   expect(container.textContent).toContain("13.1");
   expect(container.textContent).toContain("—");
   expect(container.textContent).toContain("Benign");
+  expect(container.querySelector('svg[aria-label="Histogram of radius"]')).not.toBeNull();
+  expect(container.querySelector('svg[aria-label="Scatter plot of radius by texture"]')).not.toBeNull();
+  expect(global.fetch).toHaveBeenCalledWith(
+    "/api/ml/datasets/8/?page=1&page_size=100",
+    expect.any(Object)
+  );
+  expect(global.fetch).toHaveBeenCalledWith(
+    "/api/ml/datasets/8/?page=2&page_size=100",
+    expect.any(Object)
+  );
 
   await clickButton("Next samples");
   expect(global.fetch).toHaveBeenCalledWith(

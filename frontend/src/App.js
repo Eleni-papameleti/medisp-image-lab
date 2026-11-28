@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import "./App.css";
+import DatasetVisualizations from "./DatasetVisualizations";
 
 const TOKEN_KEY = "medispToken";
 
@@ -26,6 +27,9 @@ function App() {
   const [datasetPage, setDatasetPage] = useState(null);
   const [selectedDatasetId, setSelectedDatasetId] = useState(null);
   const [isExplorerLoading, setIsExplorerLoading] = useState(false);
+  const [visualizationDataset, setVisualizationDataset] = useState(null);
+  const [isVisualizationLoading, setIsVisualizationLoading] = useState(false);
+  const [visualizationError, setVisualizationError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isCsvLoading, setIsCsvLoading] = useState(false);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
@@ -101,12 +105,58 @@ function App() {
       }
       setDatasetPage(data);
       setSelectedDatasetId(datasetId);
+      if (visualizationDataset?.id !== datasetId) {
+        setVisualizationDataset(null);
+        setIsVisualizationLoading(true);
+        setVisualizationError("");
+        try {
+          const firstResponse = await fetch(
+            `/api/ml/datasets/${datasetId}/?page=1&page_size=100`,
+            { headers: authHeaders }
+          );
+          const firstPage = await firstResponse.json();
+          if (!firstResponse.ok) {
+            throw new Error(firstPage.error || "Could not load chart data.");
+          }
+
+          const samples = [...firstPage.results];
+          for (let firstPageNumber = 2; firstPageNumber <= firstPage.pages; firstPageNumber += 5) {
+            const pageNumbers = Array.from(
+              { length: Math.min(5, firstPage.pages - firstPageNumber + 1) },
+              (_, index) => firstPageNumber + index
+            );
+            const pageResponses = await Promise.all(
+              pageNumbers.map((pageNumber) => fetch(
+                `/api/ml/datasets/${datasetId}/?page=${pageNumber}&page_size=100`,
+                { headers: authHeaders }
+              ))
+            );
+            const pageData = await Promise.all(pageResponses.map((pageResponse) => pageResponse.json()));
+            const failedPage = pageData.find((pageResult, index) => !pageResponses[index].ok);
+            if (failedPage) {
+              throw new Error(failedPage.error || "Could not load chart data.");
+            }
+            pageData.forEach((pageResult) => samples.push(...pageResult.results));
+          }
+
+          setVisualizationDataset({
+            id: datasetId,
+            features: firstPage.features,
+            classes: firstPage.classes,
+            samples,
+          });
+        } catch (error) {
+          setVisualizationError(error.message || "Could not load chart data.");
+        } finally {
+          setIsVisualizationLoading(false);
+        }
+      }
     } catch (error) {
       setErrorMessage(error.message || "Could not open this dataset.");
     } finally {
       setIsExplorerLoading(false);
     }
-  }, [authHeaders]);
+  }, [authHeaders, visualizationDataset]);
 
   useEffect(() => {
     if (selectedModule === "machine-learning" && token) {
@@ -748,7 +798,7 @@ function App() {
                 )
               )}
 
-              {selectedDatasetId !== null && datasetPage && !isExplorerLoading && (
+              {selectedDatasetId !== null && datasetPage && (
                 <div className="dataset-detail">
                   <h4>{datasetPage.name}</h4>
                   <p className="muted-text">
@@ -799,6 +849,23 @@ function App() {
                   {datasetPage.count === 0 && (
                     <p className="muted-text">This dataset has no samples yet.</p>
                   )}
+                  <div className="dataset-visualizations">
+                    <h4>Visualizations</h4>
+                    {visualizationError ? (
+                      <p className="error-text">{visualizationError}</p>
+                    ) : (
+                      <DatasetVisualizations
+                        features={datasetPage.features}
+                        samples={visualizationDataset?.id === selectedDatasetId
+                          ? visualizationDataset.samples
+                          : []}
+                        classes={visualizationDataset?.id === selectedDatasetId
+                          ? visualizationDataset.classes
+                          : datasetPage.classes}
+                        isLoading={isVisualizationLoading}
+                      />
+                    )}
+                  </div>
                   <div className="dataset-pagination">
                     <button
                       type="button"

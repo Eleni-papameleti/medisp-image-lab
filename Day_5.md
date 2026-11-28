@@ -15,7 +15,7 @@ By the end of this milestone, students should be able to:
 
 Day 5 starts a Machine Learning area in MedISP Image Lab while keeping the existing Image Processing application working.
 
-This checkpoint covers Jira tasks [MIL-36](https://george-xenogiannopoulos.atlassian.net/browse/MIL-36), [MIL-37](https://george-xenogiannopoulos.atlassian.net/browse/MIL-37), [MIL-38](https://george-xenogiannopoulos.atlassian.net/browse/MIL-38), and [MIL-39](https://george-xenogiannopoulos.atlassian.net/browse/MIL-39): authenticated module navigation, classification dataset models, confirmed CSV import, and the Dataset Explorer.
+This checkpoint covers Jira tasks [MIL-36](https://george-xenogiannopoulos.atlassian.net/browse/MIL-36), [MIL-37](https://george-xenogiannopoulos.atlassian.net/browse/MIL-37), [MIL-38](https://george-xenogiannopoulos.atlassian.net/browse/MIL-38), [MIL-39](https://george-xenogiannopoulos.atlassian.net/browse/MIL-39), and [MIL-40](https://george-xenogiannopoulos.atlassian.net/browse/MIL-40): authenticated module navigation, classification dataset models, confirmed CSV import, the Dataset Explorer, and dataset visualizations.
 
 ## Reproducing Day 5 from Day 4
 
@@ -172,6 +172,51 @@ npm test -- --watchAll=false --runInBand
 npm run build
 ```
 
+## MIL-40 — Dataset visualizations
+
+Jira: [MIL-40 — Frontend: Add dataset visualizations](https://george-xenogiannopoulos.atlassian.net/browse/MIL-40).
+
+### Learning objectives
+
+- explore a numeric feature distribution with a histogram
+- compare two input features with an X/Y scatter plot
+- interpret class labels using a consistent legend and point colors
+- handle missing, invalid, or empty values without breaking the page
+
+### Architecture
+
+The Dataset Explorer already protects ownership and paginates sample rows. When a user opens a dataset, the frontend loads the detail pages in small batches to prepare chart data while leaving the sample table paginated. The charts use only input features (`X`); classification labels (`y`) provide the scatter point color and legend.
+
+The chart helpers identify numeric features across the loaded dataset. Missing values are allowed, and rows with non-numeric values are skipped in the chart that needs them. The histogram uses up to ten bins and counts all valid values. The scatter plot lets the user select X and Y independently and colors each class with a stable palette; datasets without class labels use a single “Samples” group. Empty datasets and datasets without numeric input values show a short explanation. To keep SVG rendering responsive for larger workshop datasets, scatter plots show up to 2,000 evenly spaced valid points; histogram counts still include every valid value.
+
+The charts are drawn with accessible SVG elements, so this lesson does not add a charting dependency. Pure data-mapping helpers are tested separately from the React controls and rendering.
+
+### Implementation steps
+
+1. Derive numeric input features from feature positions and sample arrays.
+2. Build histogram bins while ignoring missing and non-finite values.
+3. Map valid X/Y pairs to points and assign each class a stable color.
+4. Add feature selectors, chart axes, class legend, and empty-state messages.
+5. Load chart rows across the existing paginated, owner-only detail API.
+6. Test feature mapping, selector changes, class colors, unlabeled datasets, empty values, and the rendered charts.
+
+Example Codex prompt:
+
+> Implement MIL-40 dataset visualizations in the existing React Machine Learning workspace. Add a selectable numeric-feature histogram and a scatter plot with independent X and Y selectors. Color points consistently by classification label, handle missing and non-numeric values, and keep empty or unlabeled datasets usable. Add focused data-mapping and UI tests, update Day_5.md, and preserve the Dataset Explorer and Image Processing flows.
+
+From `frontend/`, verify chart mapping, controls, and the production bundle:
+
+```bash
+npm test -- --watchAll=false --runInBand
+npm run build
+```
+
+From `backend/`, verify the owner-scoped detail API that supplies chart data:
+
+```bash
+python manage.py test ml.test_explorer
+```
+
 ## Choosing a module after login
 
 After a successful login, the user sees two module choices:
@@ -234,4 +279,4 @@ pre-commit run --all-files
 
 ## Later Day 5 work
 
-Dataset visualizations are the remaining Day 5 task in [MIL-40](https://george-xenogiannopoulos.atlassian.net/browse/MIL-40).
+Day 5 implementation is complete through [MIL-40](https://george-xenogiannopoulos.atlassian.net/browse/MIL-40).
