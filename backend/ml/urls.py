@@ -6,6 +6,7 @@ from .training_views import (
     training_job_detail_view,
     training_job_download_view,
     training_job_list_create_view,
+    training_job_report_view,
 )
 from .views import (
     csv_import_view,
@@ -29,5 +30,10 @@ urlpatterns = [
         "training-jobs/<int:job_id>/download/",
         training_job_download_view,
         name="training_job_download",
+    ),
+    path(
+        "training-jobs/<int:job_id>/report/",
+        training_job_report_view,
+        name="training_job_report",
     ),
 ]

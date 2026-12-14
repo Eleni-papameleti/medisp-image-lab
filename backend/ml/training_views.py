@@ -3,7 +3,7 @@
 import logging
 from pathlib import PurePosixPath
 
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -12,6 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .models import Dataset, TrainedModel, TrainingJob
+from .reports import render_training_report
 from .tasks import train_classification_job
 from .training_options import TrainingValidationError, normalize_hyperparameters
 
@@ -148,6 +149,28 @@ def training_job_detail_view(request, job_id):
     """Return status and result data only for jobs owned by the current user."""
     job = get_object_or_404(_owner_jobs(request.user), pk=job_id)
     return Response(_job_payload(job))
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def training_job_report_view(request, job_id):
+    """Download a printable HTML report for one of the user's completed jobs."""
+    job = get_object_or_404(_owner_jobs(request.user), pk=job_id)
+    if job.status != TrainingJob.Status.COMPLETED:
+        return Response(
+            {"error": "A report is available after training has completed."},
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    response = HttpResponse(
+        render_training_report(job), content_type="text/html; charset=utf-8"
+    )
+    response["Content-Disposition"] = (
+        f'attachment; filename="training-report-{job.pk}.html"'
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @api_view(["GET"])

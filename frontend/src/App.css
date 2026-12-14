@@ -514,6 +514,26 @@ select {
   background: var(--card);
 }
 
+.training-report-download {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.training-report-download p {
+  margin: 5px 0 0;
+}
+
+.training-report-download button {
+  flex-shrink: 0;
+}
+
 .training-job-list {
   display: grid;
   gap: 8px;
@@ -611,6 +631,7 @@ select {
   .dataset-card,
   .training-result-heading,
   .training-model-download,
+  .training-report-download,
   .training-job-row {
     align-items: stretch;
     flex-direction: column;

@@ -25,6 +25,7 @@ function TrainingPanel({ datasets, token }) {
   const [isLoadingDatasets, setIsLoadingDatasets] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isDownloadingReport, setIsDownloadingReport] = useState(false);
   const [error, setError] = useState("");
 
   const authHeaders = useMemo(
@@ -241,6 +242,37 @@ function TrainingPanel({ datasets, token }) {
     }
   };
 
+  const handleDownloadReport = async () => {
+    if (!activeJob?.id || activeJob.status !== "COMPLETED") {
+      return;
+    }
+    setIsDownloadingReport(true);
+    setError("");
+    try {
+      const response = await fetch(
+        `/api/ml/training-jobs/${activeJob.id}/report/`,
+        { headers: authHeaders }
+      );
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Could not create this training report.");
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `training-report-${activeJob.id}.html`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch (reportError) {
+      setError(reportError.message || "Could not create this training report.");
+    } finally {
+      setIsDownloadingReport(false);
+    }
+  };
+
   const metrics = activeJob?.metrics || {};
   const classes = metrics.class_names || [];
   const matrix = metrics.confusion_matrix || [];
@@ -365,6 +397,23 @@ function TrainingPanel({ datasets, token }) {
                   </table>
                 </div>
               )}
+
+              <div className="training-report-download">
+                <div>
+                  <strong>Training results report</strong>
+                  <p className="muted-text">
+                    Download a printable HTML report with metrics, class counts,
+                    input features, and training settings.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDownloadReport}
+                  disabled={isDownloadingReport}
+                >
+                  {isDownloadingReport ? "Preparing report..." : "Download report"}
+                </button>
+              </div>
 
               {activeJob.trained_model && (
                 <div className="training-model-download">
